@@ -196,6 +196,7 @@ The rules (`lib/attribution/factory_time.rb`):
 - Time with nothing running isn't counted, and time you tracked by hand isn't counted twice.
 - It's logged as **Development** by default (Settings can change it), with a note like "includes 80m of factory time".
 - Approved and sent drafts never change when more factory time arrives later.
+- With Scarif connected, today's drafts for the person the Scarif token belongs to are refreshed after every Scarif check (every 5 minutes), so they're current when you open them. **Refresh drafts** still works for other days and other people.
 
 Agent runs come from the factories: Scarif's node runs (Settings → Scarif connection) and events from any factory (see *Sending events from a factory*).
 

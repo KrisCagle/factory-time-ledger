@@ -74,4 +74,23 @@ class FactoryTimeDraftsTest < ActiveSupport::TestCase
     factory_run("CRB-1", "implement", 0, 30)
     assert_equal "supervision", drafts["CRB-1"].activity
   end
+
+  test "after a Scarif sync, the token owner's drafts are refreshed on their own" do
+    LedgerSetting.current.update!(scarif_user_email: "Kris@Example.com")
+    factory_run("CRB-1", "implement", 0, 30)
+    DraftRefresh.call(date: D)
+    draft = @person.time_drafts.find_by!(spent_on: D)
+    assert_equal 30 * 60, draft.factory_seconds
+
+    draft.update!(status: "approved")
+    factory_run("CRB-1", "verify", 40, 70)
+    DraftRefresh.call(date: D)
+    assert_equal 30 * 60, draft.reload.factory_seconds, "an approved draft isn't changed"
+  end
+
+  test "the automatic refresh does nothing until Scarif is connected" do
+    factory_run("CRB-1", "implement", 0, 30)
+    assert_nil DraftRefresh.call(date: D)
+    assert_empty TimeDraft.all
+  end
 end

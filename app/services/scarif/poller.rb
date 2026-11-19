@@ -13,7 +13,11 @@ module Scarif
 
       begin
         @syncing = true
-        Rails.application.executor.wrap { Scarif::Sync.call }
+        Rails.application.executor.wrap do
+          outcome = Scarif::Sync.call
+          DraftRefresh.call if outcome.ok
+          outcome
+        end
       ensure
         @syncing = false
         MUTEX.unlock

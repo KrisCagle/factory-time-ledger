@@ -2,7 +2,8 @@
 <div class="page-head">
   <div>
     <h1>Harvest drafts <span class="muted"><%= selected_date.strftime("%a %b %-d") %></span></h1>
-    <p class="muted">What would be logged for <%= current_person.name %>. Nothing reaches Harvest until you approve and send it.</p>
+    <p class="muted">What would be logged for <%= current_person.name %>. Nothing reaches Harvest until you approve and send it.
+      <% if selected_date == Date.current && Scarif::Client.configured? %>Today's drafts are refreshed after every Scarif check; ones you've approved or sent stay as they are.<% end %></p>
   </div>
   <div class="day-nav">
     <%= day_link selected_date - 1, "← Prev" %>
