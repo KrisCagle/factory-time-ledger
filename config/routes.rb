@@ -3,6 +3,7 @@ Rails.application.routes.draw do
 
   get "today", to: "today#show", as: :today
   resources :batches, only: %i[index show]
+  resource :report, only: :show
   resources :work_items, only: %i[index show create], path: "tickets"
   resources :time_drafts, only: %i[index update], path: "harvest" do
     member do

@@ -1,0 +1,95 @@
+<% content_for :title, "Report" %>
+<% totals = @report.totals %>
+<div class="page-head">
+  <div>
+    <h1>Ticket metrics</h1>
+    <p class="muted">
+      <%= current_person&.name || "No person yet" %> ·
+      <%= @from.strftime("%b %-d, %Y") %> – <%= @to.strftime("%b %-d, %Y") %>
+      (<%= pluralize(@metrics.days, "day") %>)
+    </p>
+  </div>
+  <div class="filters">
+    <% ReportsController::PRESETS.each do |key, label| %>
+      <%= link_to label, report_path(preset: key), class: ["btn btn-ghost", ("active" if params[:preset] == key)] %>
+    <% end %>
+  </div>
+</div>
+
+<section class="card">
+  <%= form_with url: report_path, method: :get, class: "form-row", data: { turbo: false } do %>
+    <label>From <%= date_field_tag :from, @from, class: "input" %></label>
+    <label>To <%= date_field_tag :to, @to, class: "input" %></label>
+    <%= submit_tag "Show", class: "btn", name: nil %>
+    <%= link_to "Download CSV", report_path(format: :csv, from: @from.iso8601, to: @to.iso8601), class: "btn btn-primary" %>
+  <% end %>
+  <p class="hint">The CSV has the same rows and a totals line, ready to share. Ranges are capped at <%= TicketMetrics::MAX_DAYS %> days.</p>
+</section>
+
+<div class="stats">
+  <div class="stat"><span class="stat-label">Tickets</span><span class="stat-value"><%= totals.tickets %></span></div>
+  <div class="stat"><span class="stat-label">Human time</span><span class="stat-value"><%= duration(totals.human_seconds) %></span></div>
+  <div class="stat"><span class="stat-label">Agent cost</span><span class="stat-value"><%= money(totals.agent_cost_usd) %></span></div>
+  <div class="stat"><span class="stat-label">Rework rate</span><span class="stat-value"><%= rate_percent(totals.rework_rate) %></span></div>
+  <div class="stat"><span class="stat-label">First-pass rate</span><span class="stat-value"><%= rate_percent(totals.first_pass_rate) %></span></div>
+  <div class="stat"><span class="stat-label">Cost per ticket</span><span class="stat-value"><%= money(totals.agent_cost_per_ticket) %></span></div>
+</div>
+
+<section class="card">
+  <% if @report.rows.empty? %>
+    <p class="empty">Nothing in this range. Tickets show up here once there's tracked time, factory time, agent runs or a review on them in these days.</p>
+  <% else %>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Ticket</th><th>Project</th><th>Status</th>
+          <th class="num">Hands-on</th><th class="num">Factory</th><th class="num">Human total</th><th class="num">Sent</th>
+          <th class="num">Agent time</th><th class="num">Agent cost</th>
+          <th class="num">Reviews</th><th class="num">Rework</th><th class="num">Rework rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @report.rows.each do |row| %>
+          <tr>
+            <td><%= link_to row.jira_key, work_item_path(row.work_item_id), class: "key" %> <span class="muted"><%= row.summary.to_s.truncate(40) %></span></td>
+            <td><%= row.project || "—" %></td>
+            <td><%= status_pill(row.status) %></td>
+            <td class="num"><%= duration(row.hands_on_seconds) %></td>
+            <td class="num"><%= duration(row.factory_seconds) %></td>
+            <td class="num strong"><%= duration(row.human_seconds) %></td>
+            <td class="num"><%= row.sent_hours.positive? ? "#{row.sent_hours.to_f.round(2)}h" : "—" %></td>
+            <td class="num"><%= duration(row.agent_seconds) %></td>
+            <td class="num"><%= money(row.agent_cost_usd) %></td>
+            <td class="num"><%= row.review_rounds %></td>
+            <td class="num <%= 'warn' if row.reworked? %>"><%= row.rework_loops %></td>
+            <td class="num"><%= rate_percent(row.rework_rate) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3">Total · <%= pluralize(totals.tickets, "ticket") %></td>
+          <td class="num"><%= duration(totals.hands_on_seconds) %></td>
+          <td class="num"><%= duration(totals.factory_seconds) %></td>
+          <td class="num"><%= duration(totals.human_seconds) %></td>
+          <td class="num"><%= totals.sent_hours.positive? ? "#{totals.sent_hours.to_f.round(2)}h" : "—" %></td>
+          <td class="num"><%= duration(totals.agent_seconds) %></td>
+          <td class="num"><%= money(totals.agent_cost_usd) %></td>
+          <td class="num"><%= totals.review_rounds %></td>
+          <td class="num"><%= totals.rework_loops %></td>
+          <td class="num"><%= rate_percent(totals.rework_rate) %></td>
+        </tr>
+      </tfoot>
+    </table>
+  <% end %>
+</section>
+
+<section class="card">
+  <h2>How these are counted</h2>
+  <ul class="small">
+    <li><strong>Human time</strong> is <%= current_person&.name || "this person" %>'s time as the ledger attributes it, the same way Harvest drafts are built: <em>hands-on</em> (tracked on the ticket plus its share of batch overhead) and <em>factory</em> time (the factory working the ticket while you were free). <em>Sent</em> is what actually went to Harvest for these days.</li>
+    <li><strong>Agent time and cost</strong> are agent runs that started in the range. They're never billed.</li>
+    <li><strong>Reviews</strong> are each time a human approved or sent back the ticket's work. A ticket finished in the range with no recorded approval counts one passing review.</li>
+    <li><strong>Rework rate</strong> is rework loops ÷ reviews. The overall rate weighs each review equally. <strong>First-pass rate</strong> is the share of reviewed tickets that were never sent back.</li>
+  </ul>
+</section>
