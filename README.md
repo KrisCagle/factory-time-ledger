@@ -37,7 +37,8 @@ The demo is dated relative to today. The **previous weekday** has a full day; **
 3. **Tickets** → *ACME-103*. Human time vs. agent time and cost, one rework loop, and the full pipeline timeline.
 4. **Harvest drafts** → **← Prev**. Drafts for the day, one already approved. Edit hours or notes, approve, then **Send approved (dry run)** and expand *Payload* to see exactly what would be posted. Beacon tickets show *Not mapped* because that project has no Harvest IDs yet.
 5. **Settings**. Change the split rule and watch the Batches and Today pages change. The Harvest connection card walks through going live.
-6. On **Today** or any ticket, use **Track active time → Start working**. Heartbeats every 30 seconds (paused when the tab is hidden or you've been idle for 2 minutes) build a live attention span. Stop, reload, and it's on the timeline.
+6. **Report** → *Last 30 days*. Per-ticket human time, agent cost, and rework rate, with totals. **Download CSV** to share it.
+7. On **Today** or any ticket, use **Track active time → Start working**. Heartbeats every 30 seconds (paused when the tab is hidden or you've been idle for 2 minutes) build a live attention span. Stop, reload, and it's on the timeline.
 
 ## Going live with Harvest
 
@@ -200,11 +201,28 @@ The rules (`lib/attribution/factory_time.rb`):
 
 Agent runs come from the factories: Scarif's node runs (Settings → Scarif connection) and events from any factory (see *Sending events from a factory*).
 
+## Ticket metrics report
+
+**Report** shows, for the person picked in the header and a date range (presets, or pick dates):
+
+| Column | What it is |
+|---|---|
+| Hands-on | Time tracked on the ticket plus its share of batch overhead |
+| Factory | The factory working the ticket while you were free (see *Factory time*) |
+| Human total | Hands-on + factory: what the Harvest drafts are built from |
+| Sent | Hours actually sent to Harvest for those days |
+| Agent time / cost | Agent runs that started in the range (never billed) |
+| Reviews | Each approval or send-back. A ticket finished with no recorded approval counts one passing review |
+| Rework / rework rate | Send-backs, and send-backs ÷ reviews |
+
+Totals add first-pass rate (reviewed tickets never sent back) and agent cost per ticket. **Download CSV** gives the same rows plus a totals line, ready to share. The figures are computed by `lib/metrics/ticket_report.rb`, plain Ruby like the attribution rules.
+
 ## Tests
 
 ```bash
 bin/rails test                                   # everything
 ruby -Ilib test/lib/attribution_engine_test.rb   # just the attribution rules, no database needed
+ruby -Ilib test/lib/ticket_report_test.rb        # just the report math, no database needed
 ```
 
 Harvest is tested against `test/support/fake_harvest_client.rb`, an in-memory stand-in that answers like the real API, so tests never touch a real Harvest account.

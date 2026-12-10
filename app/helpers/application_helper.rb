@@ -8,6 +8,9 @@ module ApplicationHelper
 
   def money(amount) = number_to_currency(amount.to_d, precision: 2)
 
+  # Rational(1, 4) -> "25%", nil -> "—"
+  def rate_percent(rate) = rate.nil? ? "—" : "#{(rate * 100).to_f.round}%"
+
   def activity_label(activity) = Activity.label(activity)
 
   def status_pill(status)

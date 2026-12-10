@@ -20,7 +20,7 @@ class ApiTest < ActionDispatch::IntegrationTest
   test "pages render" do
     EventIngest.call(event_payload)
     item = WorkItem.first
-    %W[/ /batches /batches/#{item.batch_id} /tickets /tickets/#{item.id} /harvest /settings].each do |path|
+    %W[/ /batches /batches/#{item.batch_id} /tickets /tickets/#{item.id} /harvest /report /settings].each do |path|
       get path
       assert_response :success, "#{path} did not render"
     end
@@ -188,5 +188,28 @@ class ApiTest < ActionDispatch::IntegrationTest
     delete "/foreman_connection/sign_out"
     assert_nil LedgerSetting.current.foreman_token
   end
-end
 
+  test "metrics report renders and downloads as CSV" do
+    DemoData.load!
+    person = Person.find_by!(email: "demo.developer@example.com")
+    get "/report", params: { person_id: person.id, preset: "last_30_days" }
+    assert_response :success
+    assert_match "Rework rate", response.body
+    assert_match "ACME-103", response.body
+
+    get "/report.csv", params: { from: (Date.current - 7).iso8601, to: Date.current.iso8601 }
+    assert_response :success
+    assert_equal "text/csv", response.media_type
+    assert_match "ticket-metrics-demo-developer-", response.headers["Content-Disposition"]
+    lines = response.body.delete_prefix("\uFEFF").split("\r\n")
+    assert_equal "Ticket,Summary,Project,Status,Hands-on hours,Factory hours,Human hours,Sent to Harvest (hours),Agent hours,Agent cost (USD),Agent runs,Review rounds,Rework loops,Rework rate", lines.first
+    assert lines.last.start_with?("Total (")
+  end
+
+  test "metrics report with nothing in range" do
+    Person.for_email!("kris@example.com")
+    get "/report", params: { from: "2020-01-01", to: "2020-01-07" }
+    assert_response :success
+    assert_match "Nothing in this range", response.body
+  end
+end
